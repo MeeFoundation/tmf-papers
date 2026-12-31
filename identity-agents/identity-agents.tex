@@ -9,6 +9,7 @@
 \usepackage{comment}						% for \begin{comment}
 \usepackage{pifont}							% for \ding
 \usepackage{url}							% for "plainurl" support in \bibliographystyle 
+\usepackage{xurl}							% lets long URLs break at any character
 \usepackage{hyperref} 						% for \hyperfootnote
 
 % Make clickable footnote
@@ -38,12 +39,12 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-	The internet has evolved to exhibit a power asymmetry between organizations and individuals--an asymmetry that comes at the expense of the autonomy, agency, and privacy of the individual. This asymmetry arises because individuals lack (i) the technical means to create their own digital identities independent of businesses or governments, (ii) practical and convenient means to control their own data, and (iii) effective legal protections to prevent the disclosure of their information to third parties. We present design considerations for, and the architecture of, \emph{identity agents} whose goal is to restore the power balance for individuals. We describe how these agents organize a person's digital life into \emph{pods}---private spaces shared directly between the people and services concerned---and report on Elepod, an open-source identity agent under development at The Mee Foundation.
+	The internet has evolved to exhibit a power asymmetry between organizations and individuals---an asymmetry that comes at the expense of the autonomy, agency, and privacy of the individual. This asymmetry arises because individuals lack (i) the technical means to create their own digital identities independent of businesses or governments, (ii) practical and convenient means to control their own data, and (iii) effective legal protections to prevent the disclosure of their information to third parties. We present design considerations for, and the architecture of, \emph{identity agents} whose goal is to restore the power balance for individuals. We describe how these agents organize a person's digital life into \emph{pods}---private spaces shared directly between the people and services concerned---and report on Elepod, an open-source identity agent under development at The Mee Foundation.
 \end{abstract}
 
-%keywords: personal data, digital wallet, personal datastore, personal data service, personal agent, digital identity, privacy
+\textbf{Keywords:} personal data, digital wallet, personal datastore, personal data service, personal agent, digital identity, privacy
 
-\section{Imbalance} % SECTION 1 
+\section{Imbalance}\label{sec:imbalance} % SECTION 1 
 
 The power imbalance between internet technology users and service providers (businesses and governments) has been recognized for some time. It was described over a decade ago by the World Economic Forum\cite{Hoffman2014}:
 \begin{quote}
@@ -51,37 +52,37 @@ The power imbalance between internet technology users and service providers (bus
 \end{quote}
 We argue that this asymmetry arises because individuals lack (i) the technical means to create their own digital identities independent of businesses or governments, (ii) practical and convenient means to control their own data, and (iii) effective legal protections to prevent the disclosure of their information by service providers to third parties. 
 
-Before we discuss solutions that could restore power to individual, we will provide an overview of how personal data is managed and handled on the internet today. 
+Before we discuss solutions that could restore power to the individual, we will provide an overview of how personal data is managed and handled on the internet today. 
 
-Digital service providers (businesses, organizations of any kind, and governments) interact with their users via websites, local and mobile apps, chatbots that we will refer to simply as \emph{apps}. We will also include in this term another person's identity agent which appears to the first person as an app.
+Digital service providers (businesses, organizations of any kind, and governments) interact with their users via websites, local and mobile apps, and chatbots that we will refer to simply as \emph{apps}. We will also include in this term another person's identity agent, which appears to the first person as an app.
 
-App process personal data three main ways: (i) data related to user interactions is collected and stored in user accounts, (ii) third-party adtech systems collect user data for advertising on these apps, and (iii) third-party payments systems collect and process the user's transactional data. 
+Apps process personal data in three main ways: (i) data related to user interactions is collected and stored in user accounts, (ii) third-party adtech systems collect user data for advertising on these apps, and (iii) third-party payment systems collect and process the user's transactional data. 
 
-As a user interacts with an app/site, whatever they type, click, enter, upload is (or can be) collected by the service provider's app. Observations, e.g. the kinds of things they click on, and spend time on, may also be collected. These data include what is called \hyperfootnote[first-party data][https://]{www.salesforce.com/ap/blog/first-party-customer-data/} by commercial service providers as well as data the service provider has acquired from third parties (e.g. data brokers).
+As a user interacts with an app/site, whatever they type, click, enter, or upload is (or can be) collected by the service provider's app. Observations, e.g. the kinds of things they click on, and spend time on, may also be collected. These data include what is called \hyperfootnote[first-party data][https://]{www.salesforce.com/ap/blog/first-party-customer-data/} by commercial service providers as well as data the service provider has acquired from third parties (e.g. data brokers).
 
-Users have very limited control over what is collected and how it is used. At best apps provide a means to review and update selected portions of it via an online form--often in the user's profile. In some cases the app allows the user to download a copy of the data collected about them, although doing so is time-consuming, labor-intensive, and produces dozens of files that the user probably don't know how to use. In some jurisdictions (e.g. GDPR in the EU) the user has the right to rectify and/or erase their data. Unfortunately, in practice these rights remain almost entirely formal and theoretical due to the unmanageable burden placed on the user to exercise them. 
+Users have very limited control over what is collected and how it is used. At best apps provide a means to review and update selected portions of it via an online form---often in the user's profile. In some cases the app allows the user to download a copy of the data collected about them, although doing so is time-consuming, labor-intensive, and produces dozens of files that the user probably doesn't know how to use. Some jurisdictions grant the user rights over this data, but as we discuss below, these are hard to exercise in practice. 
 
 The app provider may share collected data (sometimes partially anonymizing it first) with third parties. They may sell it to \hyperfootnote[data brokers][https://]{theconversation.com/its-time-for-third-party-data-brokers-to-emerge-from-the-shadows-94298} who buy data from a variety of sources and then resell it to other aggregators and providers.
 
-Businesses earn ad revenue by implementing tracking using in-app technologies apps (e.g. third-party cookies, transparent pixels, fingerprinting, etc.) and monetize it through integrations with the adtech ecosystem.
+Businesses earn ad revenue by implementing tracking using in-app technologies (e.g. third-party cookies, transparent pixels, fingerprinting, etc.) and monetize it through integrations with the adtech ecosystem.
 
-Tracking data is behavioral data used to infer traits about the individual (e.g. age-range, income level, and many of other demographic and psychographic traits). Advertisers pay to get their messages (ads, images, videos, text, etc.) in front of cohorts with shared traits (called ``audiences'') irrespective of which app a member of that cohort is using. Apps sell ad inventory (i.e. ad ``slots'') to these advertisers. Although some are sold directly, most are sold via ad networks and ad exchanges that take part in a high volume, high-speed real-time auction process called \hyperfootnote[real-time bidding][https://]{en.wikipedia.org/wiki/Real-time\_bidding}. A complex ecosystem of thousands of adtech firms is involved in the supply chain stretching from advertisers, through ad exchanges, to the apps acting in the role of publishers. 
+Tracking data is behavioral data used to infer traits about the individual (e.g. age-range, income level, and many other demographic and psychographic traits). Advertisers pay to get their messages (ads, images, videos, text, etc.) in front of cohorts with shared traits (called ``audiences'') irrespective of which app a member of that cohort is using. Apps sell ad inventory (i.e. ad ``slots'') to these advertisers. Although some are sold directly, most are sold via ad networks and ad exchanges that take part in a high volume, high-speed real-time auction process called \hyperfootnote[real-time bidding][https://]{en.wikipedia.org/wiki/Real-time\_bidding}. A complex ecosystem of thousands of adtech firms is involved in the supply chain stretching from advertisers, through ad exchanges, to the apps acting in the role of publishers. 
 
 Apps that sell products or services leverage payment gateways that allow the app provider to receive funds from the user (e.g. via a payment card). In most cases this involves sending financial data (including identifiers) about the user through financial systems run by banks, credit card associations, and their service providers.
 
 In addition to the privacy risks associated with the flow of payment transactions, some app providers also earn money by selling purchase information to data brokers.
 
-In the data flows just mentioned, the user is relatively powerless over their data. They have little or no visibility into what's being gathered, where it's being shared and how it's used. Users live in what Alicia Solow-Niederman calls an ``inference economy''\cite{Solow-Niederman2022} wherein big data and machine learning are used to infer traits that form new kinds of personal information--often more sensitive than the underlying source data. Harm and risk can rarely be evaluated outside a specific situation\cite{Solove2023}, yet it is useful to list a few representative types of harm. Individuals, are vulnerable to data breaches, they can be spammed by marketers, they are vulnerable to identity theft, they can be exposed to price and/or hiring discrimination, and they can be stalked. 
+In the data flows just mentioned, the user is relatively powerless over their data. They have little or no visibility into what's being gathered, where it's being shared and how it's used. Users live in what Alicia Solow-Niederman calls an ``inference economy''\cite{Solow-Niederman2022} wherein big data and machine learning are used to infer traits that form new kinds of personal information---often more sensitive than the underlying source data. Harm and risk can rarely be evaluated outside a specific situation\cite{Solove2023}, yet it is useful to list a few representative types of harm. Individuals are vulnerable to data breaches, they can be spammed by marketers, they are vulnerable to identity theft, they can be exposed to price and/or hiring discrimination, and they can be stalked. 
 
-``Debates over privacy are really debates about how power will be allocated in an information society and how much power the humans in that society will get as consumers or citizens.''\cite{Richards2021} Today, despite significant new regulation, the basic approach to protect privacy hasn't changed since the 1970s. It is often called \emph{notice and consent}. Solove described it using the term \emph{privacy-self management}, as follows:
+``Debates over privacy are really debates about how power will be allocated in an information society and how much power the humans in that society will get as consumers or citizens.''\cite{Richards2021} Today, despite significant new regulation, the basic approach to protect privacy hasn't changed since the 1970s. It is often called \emph{notice and consent}. Solove described it using the term \emph{privacy self-management}, as follows:
 
 \begin{quote}
-	[T]he law provides people with a set of rights to enable them to make decisions about how to manage their data. These rights consist primarily of rights to notice, access, and consent regarding the collection, use, and disclosure of personal data. The goal of this bundle of rights is to provide people with control over their  personal data, and through this  control people can decide for themselves how to weigh the costs and benefits of the collection, use, or disclosure of their information.\cite{Solove2012}
+	[T]he law provides people with a set of rights to enable them to make decisions about how to manage their data. These rights consist primarily of rights to notice, access, and consent regarding the collection, use, and disclosure of personal data. The goal of this bundle of rights is to provide people with control over their personal data, and through this control people can decide for themselves how to weigh the costs and benefits of the collection, use, or disclosure of their information.\cite{Solove2012}
 \end{quote} 
 
 Although well-intended, and necessary, \emph{notice and consent} does not provide people with meaningful control over their data. 
 
-The U.S. population consistently misunderstands the meaning of the term privacy policy.\footnote{``Privacy policies have been widely adopted and are now commonplace. This kind of transparency is good in theory, but less so in practice since it places the onus of privacy on end users. In general, attempts to improve privacy by helping end users have not worked, since most people don't have the time, expertise, or desire to deal with all the nuances of privacy.''\cite{Hong2023}} A majority of Americans believe incorrectly the mere presence of a privacy policy indicates a website will not share information without permission.\cite{Draper2019} The problem is well summarized as follows:
+The U.S. population consistently misunderstands the meaning of the term privacy policy.\footnote{``Privacy policies have been widely adopted and are now commonplace. This kind of transparency is good in theory, but less so in practice since it places the onus of privacy on end users. In general, attempts to improve privacy by helping end users have not worked, since most people don't have the time, expertise, or desire to deal with all the nuances of privacy.''\cite{Hong2023}} A majority of Americans believe incorrectly that the mere presence of a privacy policy indicates a website will not share information without permission.\cite{Draper2019} The problem is well summarized as follows:
 \begin{quote}
 	When presented with click-through consent, privacy policies or terms of use statements, most people reflexively select ``I agree''. An extensive body of academic research specifically on privacy and data collection notices demonstrates that members of the public don't read them and might not understand them if they did and that many misinterpret their purpose, assuming that the existence of a privacy policy displayed by way of notice means that the entity collecting the data offers a level of data protection when, in fact, privacy notices do not guarantee privacy. Since the terms offered are typically ``take it or leave it'', to decline often results in being denied the product or service one seeks, creating a disincentive for consumers to do anything other than accept the terms.\cite{Flanagan2020}
 \end{quote}
@@ -90,29 +91,29 @@ The U.S. population consistently misunderstands the meaning of the term privacy 
 
 The most substantive lever for progress has been legislation such as GDPR and CPRA, along with regulatory fines by organizations like the FTC. 
 
-In a growing number of jurisdictions, including Europe under \hyperfootnote[GDPR][https://]{gdpr-info.eu/} and California under \hyperfootnote[CPRA][https://]{thecpra.org/}, the person's \emph{data rights}, (e.g. the right to access, rectify and erase their data), are clearly described. In practice, the time and effort required to exercise these rights at each app individually is enormous. The individual must, for example, send written requests to get copies of their data, to have it updated, or to have it deleted (as in the so-called right to be forgotten). Furthermore, even if the individual makes these requests, they have no way of knowing if these requests have been implemented. Until these processes are automated by personal agents, these rights don't meaningfully exist.
+In a growing number of jurisdictions, including Europe under \hyperfootnote[GDPR][https://]{gdpr-info.eu/} and California under \hyperfootnote[CPRA][https://]{thecpra.org/}, the person's \emph{data rights} (e.g. the right to access, rectify and erase their data) are clearly described. In practice, the time and effort required to exercise these rights at each app individually is enormous. The individual must, for example, send written requests to get copies of their data, to have it updated, or to have it deleted (as in the so-called right to be forgotten). Furthermore, even if the individual makes these requests, they have no way of knowing if these requests have been implemented. Until these processes are automated by personal agents, these rights don't meaningfully exist.
 
-Society agrees to supervise the places children inhabit, protect them from environments they should not encounter, and regulate the products they use. As a result, businesses are not permitted to sell tobacco, alcohol, pornography, handguns, certain kinds of fireworks, and other products and services to minors. However, none of this is true online. In the virtual world children are largely unprotected despite being exposed to wide range of potential harms. 
+Society agrees to supervise the places children inhabit, protect them from environments they should not encounter, and regulate the products they use. As a result, businesses are not permitted to sell tobacco, alcohol, pornography, handguns, certain kinds of fireworks, and other products and services to minors. However, until recently, little of this was true online, where children have been largely unprotected despite being exposed to a wide range of potential harms. 
 
-Many approaches have been proposed and tried without much success. Existing laws have proven to be insufficient, and industry self-regulation has largely failed. Today there is a renewed global push to protect children's safety through stronger laws and regulations. Although some use other approaches\footnote{Such as requiring online services that are likely to be used by young people to default to the highest privacy setting possible for minors, as mandated by California's Age-Appropriate Design Code Act.}, many mandate age verification.\cite{Griswold2023}\cite{Jackson2023} However, privacy advocates and others have shown that many of the mechanisms for verifying age online weaken anonymity and privacy.\cite{Roth2023}
+Governments have begun to respond. Australia has \hyperfootnote[required][https://]{www.esafety.gov.au/about-us/industry-regulation/social-media-age-restrictions} social media platforms to take reasonable steps to keep out children under 16 since December 2025, and the United Kingdom's \hyperfootnote[Online Safety Act][https://]{www.gov.uk/government/publications/online-safety-act-explainer/online-safety-act-explainer} requires age checks for some kinds of content. Although some laws use other approaches\footnote{Such as requiring online services that are likely to be used by young people to default to the highest privacy setting possible for minors, as mandated by California's Age-Appropriate Design Code Act.}, many mandate age verification.\cite{Griswold2023}\cite{Jackson2023} However, privacy advocates and others have shown that many of the mechanisms for verifying age online weaken anonymity and privacy.\cite{Roth2023}
 
 \subsection{Autonomy}
 
 In real life we each have a self that embodies our unique individuality. We ``bring'' that independent selfness to our interactions with others. However, online ``we have no \emph{digital embodiment}.''\footnote{Phil Windley, personal communication, September 2022} Our identifiers and their associated account data are provided to us by online service providers (e.g. in the form of a Facebook or an Amazon account) and without them, we don't exist. We can't ``bring'' them anywhere. Anyone who has been banned from a platform, or uses a platform that has been shut down, is sharply reminded that their account and its data exists at the pleasure of that platform. We believe that each of us has an inalienable right to a digital identity that we create and control and that neither a business nor a government can delete, revoke or withdraw.
 
-In theory to autonomously \emph{own} our own digital identity and personal data doesn't require physical possession of it because through technical and legal mechanisms control over it can be achieved irrespective of where the data is stored and by whom. In practice, however, possession tends to shift power to the possessor. Since with few exceptions our personal information is possessed by service provider's apps, power shifts to them. This pattern of what could be called \emph{app-held data} by the \emph{first-parties} we interact with is so common that it's hard to imagine an alternative. Beyond first-parties, our data is also collected and held by \emph{third-parties} (e.g. data brokers) with whom we have no direct interaction. In short, as Johannes Ernst has put it, \hyperfootnote[“everybody has our data … except us.”][https://]{reb00ted.org/personaldata/20210620-who-has-my-personal-data/}. Giving individuals possession of their data doesn't mean that it doesn't also exist in many other places, but what it does mean is that \emph{at least} they have it as well.
+In theory to autonomously \emph{own} our own digital identity and personal data doesn't require physical possession of it because through technical and legal mechanisms control over it can be achieved irrespective of where the data is stored and by whom. In practice, however, possession tends to shift power to the possessor. Since with few exceptions our personal information is possessed by service providers' apps, power shifts to them. This pattern of what could be called \emph{app-held data} by the \emph{first-parties} we interact with is so common that it's hard to imagine an alternative. Beyond first-parties, our data is also collected and held by \emph{third-parties} (e.g. data brokers) with whom we have no direct interaction. In short, as Johannes Ernst has put it, \hyperfootnote[``everybody has our data \ldots\ except us.''][https://]{reb00ted.org/personaldata/20210620-who-has-my-personal-data/}. Giving individuals possession of their data doesn't mean that it doesn't also exist in many other places, but what it does mean is that \emph{at least} they have it as well.
 
-We lack the ability to communicate (e.g. chat) directly from one person to another without requiring that all parties have accounts on some shared server. With rare exceptions\hyperfootnote[][https://]{berty.tech}, we don't have the ability to do so \emph{peer-to-peer}--i.e. from one person's device to the other person's device. Instead, we're dependent on servers hosted by intermediaries. Further, whereas it is standard practice that the content of messages is encrypted end-to-end, the \emph{metadata} about this content (e.g. who a person communicates with, from where, at what time, how often and from which device, etc.) is in many cases visible to the intermediary server.
+We lack the ability to communicate (e.g. chat) directly from one person to another without requiring that all parties have accounts on some shared server. With rare exceptions\hyperfootnote[][https://]{berty.tech}, we don't have the ability to do so \emph{peer-to-peer}---i.e. from one person's device to the other person's device. Instead, we're dependent on servers hosted by intermediaries. Further, whereas it is standard practice that the content of messages is encrypted end-to-end, the \emph{metadata} about this content (e.g. who a person communicates with, from where, at what time, how often and from which device, etc.) is in many cases visible to the intermediary server.
 
 \subsection{Agency}
 
 Individuals lack computational power ``on their side'' to enable them to easily manage, control and protect their personal information being shared with and collected by apps.
 
-Privacy laws such as the GDPR provide the individual (data subject) formal rights over their personal information regardless of where it is stored. These include the right to rectification, access and erasure. Unfortunately, in practice, these rights are largely not actionable because the burden required to exercise them using the provider-side mechanisms is extreme. To be actionable the service provider apps would have to implement APIs on their side, and the individual would have to have software agents to consume these APIs on theirs. 
+The data rights described above are largely not actionable for the same reason. To make them so, service provider apps would have to implement APIs on their side, and the individual would have to have software agents to consume these APIs on theirs. 
 
-Unfortunately, an individual's account identifiers and associated human data are bound to specific online service providers and can't be moved freely from one to another. In other words they are not \emph{portable}.\footnote{Efforts such as the Data Transfer Institute (https://dtinit.org) are relevant here.}
+Unfortunately, an individual's account identifiers and associated human data are bound to specific online service providers and can't be moved freely from one to another. In other words they are not \emph{portable}.\footnote{Efforts such as the Data Transfer Initiative (\url{https://dtinit.org}) are relevant here.}
 
-In many jurisdictions service providers are required by law to provide individuals with access to their data, but they usually offer this by means of a set of files emailed to the individual as an attachment several hours or days after the request. There are significant problems with implementing portability in this manner. First, it is tedious, manual and slow. Service providers don't support data ``export'' APIs, so an individual can't use technology to automate the process. Second, the individual ends up with dozens of sets of files (one set from each provider) that are not largely unintelligible to them. 
+In many jurisdictions service providers are required by law to provide individuals with access to their data, but they usually offer this by means of a set of files emailed to the individual as an attachment several hours or days after the request. There are significant problems with implementing portability in this manner. First, it is tedious, manual and slow. Service providers don't support data ``export'' APIs, so an individual can't use technology to automate the process. Second, the individual ends up with dozens of sets of files (one set from each provider) that are largely unintelligible to them. 
 
 Beyond access and export problems, providers generally don't provide ``import'' APIs to allow the individual to upload their data. Even if an individual could import their data, it first must be transformed into the format of the recipient, since each provider uses their own format. The result is a lack of portability.
 
@@ -120,29 +121,29 @@ Advocacy groups, including the EFF, are pushing for interoperability as an antid
 
 \section{Related work} % SECTION 2
 
-For the past two decades, hundreds of independent developers, and organized groups have explored different paths to redress the power imbalance we've described. We mention a few of them here.
+For the past two decades, hundreds of independent developers and organized groups have explored different paths to redress the power imbalance we've described. We mention a few of them here.
 
-\emph{Personal agents:\footnote{What Mozilla calls \emph{user agents} (https://developer.mozilla.org/en-US/docs/Glossary/User\_agent)}}: Software tools that work (i.e. provide agency and power) ``on the individual's side"\footnote{Project VRM\cite{Searls2019} refers to this as ``tools for individuals to manage relationships with organizations'' to which we would add ``...or with other individuals."} for, and \emph{exclusively} on behalf of, the person. Projects include: \hyperfootnote[ProjectVRM][https://]{projectvrm.org/}, \hyperfootnote[DataPal][https://]{datapal.me}, and \hyperfootnote[Customer Futures][https://]{customerfutures.com}.
+\emph{Personal agents:\footnote{What Mozilla calls \emph{user agents} (https://developer.mozilla.org/en-US/docs/Glossary/User\_agent)}}: Software tools that work (i.e. provide agency and power) ``on the individual's side''\footnote{Project VRM\cite{Searls2019} refers to this as ``tools for individuals to manage relationships with organizations'' to which we would add ``...or with other individuals.''} for, and \emph{exclusively} on behalf of, the person. Projects include: \hyperfootnote[\mbox{ProjectVRM}][https://]{projectvrm.org/}, \hyperfootnote[DataPal][https://]{datapal.me}, and \hyperfootnote[Customer Futures][https://]{www.customerfutures.com}.
 
-\emph{\hyperfootnote[Personal datastores][https://]{https://wikipedia.org/wiki/Personal\_data\_service} and human centric  personal data management:} \hyperfootnote[Solid Project][https://]{https://solidproject.org}, \hyperfootnote[Mydex][https://]{mydex.org}, and the \hyperfootnote[My Data Foundation][https://]{mydata.org}. 
+\emph{\hyperfootnote[Personal datastores][https://]{wikipedia.org/wiki/Personal\_data\_service} and human-centric personal data management:} \hyperfootnote[Solid Project][https://]{solidproject.org}, Mydex, and the \hyperfootnote[My Data Foundation][https://]{mydata.org}. 
 
 \emph{Re-decentralizing the internet:} \hyperfootnote[redecentralize.org][https://]{redecentralize.org}, \hyperfootnote[nlnet.nl][https://]{nlnet.nl}, \hyperfootnote[DWeb principles][https://]{getdweb.net/principles/}, \hyperfootnote[The Web3 Foundation][https://]{web3.foundation/}, Berners-Lee's \hyperfootnote[Decentralized Information Group][https://]{dig.csail.mit.edu}. 
 
 \emph{Data portability and interoperability between service providers using both policy and technical means:} \cite{Doctorow2021}, \cite{Cyphers2021}, \hyperfootnote[Data Transfer Initiative][https://]{dtinit.org/}.
 
-\emph{Decentralized and self-sovereign identity:} \hyperfootnote[the Decentralized Identity Foundation(DIF)][https://]{identity.foundation} and \emph{self-sovereign identity}\cite{Preukschat2021} movement. For an overview, see \hyperfootnote[The 10 principles of Self-Sovereign Identity (SSI)][https://]{www.selfsovereignidentity.it/the-10-principles-of-self-sovereign-identity-ssi/}.
+\emph{Decentralized and self-sovereign identity:} \hyperfootnote[the Decentralized Identity Foundation (DIF)][https://]{identity.foundation} and the \emph{self-sovereign identity}\cite{Preukschat2021} movement. For an overview, see \hyperfootnote[The 10 principles of Self-Sovereign Identity (SSI)][https://]{www.selfsovereignidentity.it/the-10-principles-of-self-sovereign-identity-ssi/}.
 
 \emph{Self-certifying identifiers:} the Key Event Receipt Infrastructure (KERI)\cite{Smith2019}, in which control of an identifier is proven from a signed log of key events rather than by a registry or an identity provider.
 
-\emph{Local-first software\hyperfootnote[principles][https://]{inkandswitch.com/local-first/}:}\cite{Kleppmann2019}.
+\emph{Local-first software \hyperfootnote[principles][https://]{inkandswitch.com/local-first/}:}\cite{Kleppmann2019}.
 
 \section{Design considerations} % SECTION 3
 
-In this section, we discuss design considerations for identity agents that promise to redress the power imbalance individuals experience on the internet. We discuss requirements related to ensuring that identity agents enforce the user's privacy data rights, shift control to the individual and are trustworthy. 
+In this section, we discuss design considerations for identity agents that promise to redress the power imbalance individuals experience on the internet. We discuss requirements related to ensuring that identity agents enforce the user's privacy and data rights, shift control to the individual, and are trustworthy. 
 
 \subsection{Data rights}
 
-In a growing number of jurisdictions privacy regulations describe \emph{data rights} to access, correct and delete the personal information about users that is managed by service provider's apps. In practice the user burden of exercising these rights across hundreds of apps is unmanageable without automation on the user's side. Although identity agents provide this automation, this is only half the answer. The other half involves constraining how service providers use the user's data, and requiring them to implement APIs that the identity agents can consume on the user's behalf. 
+Identity agents must automate the exercise of a person's data rights across the hundreds of apps that hold their data. This is only half the answer. The other half involves constraining how service providers use the user's data, and requiring them to implement APIs that the identity agents can consume on the user's behalf. 
 
 \subsection{Convenience}
 
@@ -153,28 +154,20 @@ Identity agents must make the individual's life easier. To do so they must \emph
 Identity agents must be affordable by all socio-economic classes, not just those better off. For this reason, solutions that incur monthly hosting costs to the user are disqualified at least for a useful baseline level of functionality. Agents should be available at no charge and run on devices the user already owns, although admittedly there may be additional costs incurred if the user wishes to store extremely large datasets on their device.
 
 \subsection{Loyalty to the user}
-Much of the power asymmetry described in the first section is created by the economic incentives online service providers have to collect and monetize user's personal information. Providers are loyal to their \emph{customers} (e.g. an advertiser) not \emph{users} (individuals). Thus, they do just enough in the user's interest to ensure that users continue to use their services, while collecting and monetizing as much of their user's data as possible.  
+Much of the power asymmetry described in the first section is created by the economic incentives online service providers have to collect and monetize users' personal information. Providers are loyal to their \emph{customers} (e.g. an advertiser) not \emph{users} (individuals). Thus, they do just enough in the user's interest to ensure that users continue to use their services, while collecting and monetizing as much of their users' data as possible.  
 
-For a user to trust that their agent works \emph{exclusively} on their behalf, the agent \emph{provider} (i.e. organization that develops and provides it) must not have an economic incentive to be disloyal to the user. This can be ensured by designing identity agents such that the personal information that they process is never accessible to the identity agent provider. Doing so largely eliminates the need to trust the agent provider organization, their security infrastructure, and their processes.
+For a user to trust that their agent works \emph{exclusively} on their behalf, the agent \emph{provider} (i.e. organization that develops and provides it) must not have an economic incentive to be disloyal to the user. This can be ensured by designing identity agents such that the personal information that they process is never accessible to the identity agent provider. Doing so greatly reduces the need to trust the agent provider organization, their security infrastructure, and their processes. What remains is trust in the software itself, which open source (discussed next) allows others to check. Providers using nonprofit or similar organizational forms have the further benefit that they have no financial incentive to exploit the user's data.
 
 \subsection{Open source}
 
 The transparency of open-source software can increase the confidence that an identity agent built from this source code is trustworthy. The source code is visible to all and can be reviewed and audited to ensure that the agent is secure, works as expected, and truly works in the person's interest.
 
-\subsection{Trustworthiness}
-
-Users require the developer organization behind their agent is trustworthy. To achieve this, the organization's financial incentives should be aligned with the user's interests. Providers using nonprofit or similar organizational forms have the important benefit that they have no financial incentive to exploit the user's data. 
-
 \subsection{Trust Framework}
 
-Once data is shared from an agent to a service provider no purely technical means exists to constrain what the provider can do with it. Technical means, for example, can't prevent them from selling it to or sharing it with others. Instead, legal means called trust frameworks, can be employed. 
+Once data is shared from an agent to a service provider no purely technical means exists to constrain what the provider can do with it. Technical means, for example, can't prevent them from selling it to or sharing it with others. Instead, legal means, called trust frameworks, can be employed. 
 
-Some providers may be willing to join a trust framework and \emph{license} the user's information received from the user's identity agent. If so, they would agree to the terms of a license agreement which include terms that respect the user's privacy rights. This contract is signed by a trusted organization\footnote{These kinds of organizations have been variously described in the literature as ``data unions,'' ``data coalitions,'' ``Mediators of Individual Data'' (MIDs) by Lanier et al.\cite{Lanier2018}, etc.} that represents the community of identity agent users thereby making the processes effortless for individual users. This organization is responsible for enforcement of the contract's terms, again, on behalf of the user. A related approach is called \hyperfootnote[MyTerms][https://]{doc.searls.com/myterms/}.
+Providers that join a trust framework agree to \emph{license} the user's information, on terms that respect the user's privacy rights. The license is signed by a trusted organization\footnote{These kinds of organizations have been variously described in the literature as ``data unions,'' ``data coalitions,'' ``Mediators of Individual Data'' (MIDs) by Lanier and Weyl\cite{Lanier2018}, etc.} that represents the community of identity agent users, so that individual users don't have to negotiate or enforce it themselves. We describe such a license in section~\ref{sec:PDN2}. A related approach is called \hyperfootnote[MyTerms][https://]{doc.searls.com/myterms/}.
 
-
-\begin{comment}
-	mention trust framework?
-\end{comment}
 
 \subsection{Human-centricity}
 
@@ -182,7 +175,7 @@ The internet is \emph{provider-centric} rather than \emph{human-centric}. The in
 
 For the individual the situation is reversed. The user sits at the center of a hub with connections to apps (and relying parties) radiating outwards from them. Even for a single app there is considerable burden for the person to enter and update personal information, payment details, and preferences, and review privacy policies, and set cookie preferences, and so on. Multiplied by often as many as one hundred or more connections, the resulting burden is unbearable. 
 
-Tools to manage these chores must sit on the user's side, and work on their behalf across all of their interactions. Technologies of this kind, that empower a person across multiple apps (relying parties), e.g. browsers and password managers, are called are \emph{user-agents} as they act as agents of the user. 
+Tools to manage these chores must sit on the user's side, and work on their behalf across all of their interactions. Technologies of this kind, that empower a person across multiple apps (relying parties), e.g. browsers and password managers, are called \emph{user-agents} as they act as agents of the user. 
 
 \subsection{Metacontextuality}
 
@@ -192,7 +185,7 @@ People are messy and life is complicated. We choose to express different parts o
 	``[A]t various times in the same day, virtually every adult can be a friend, a worker, a supervisor, a citizen, a mentor, a student, a musician, a customer, a lover, a child and a parent. Each of these roles demands different behavior and different aspects of our selves, aspects that need not be consistent. We behave, for example, in different ways with loved ones than with those we encounter in commercial or professional settings. Even among our loved ones, we behave very differently (and often show very different sides of ourselves) to our children, our parents, and our sexual partners. But this is not dishonest, nor is it inconsistent. At the very least, it's no more inconsistent than is the complicated nature of having a self. It is human.''\cite[p122]{Richards2021}
 \end{quote}
 
-We share different attributes about ourselves in different contexts. Sometimes the value of single specific attribute may differ by context. Let's look at how a person's age varies by context. They might share chronological age among their close friends, a fictional age to a music recommendation service, no age at all in contexts wherein doing so might expose them to discrimination, and share merely a claim that they exceed the minimum legal drinking age. 
+We share different attributes about ourselves in different contexts. Sometimes the value of a single specific attribute may differ by context. Let's look at how a person's age varies by context. They might share chronological age among their close friends, a fictional age to a music recommendation service, no age at all in contexts wherein doing so might expose them to discrimination, and share merely a claim that they exceed the minimum legal drinking age. 
 
 In his \hyperfootnote[last public speech][https://]{www.youtube.com/watch?v=9DExNTY3QAk}  
 \hyperfootnote[Kim Cameron][https://]{en.wikipedia.org/wiki/Kim\_Cameron\_(computer\_scientist)} introduced two useful definitions based on archaic English terms:
@@ -206,11 +199,11 @@ Figure~\ref{fig:multiple-contexts} illustrates these concepts and introduces the
 
 \begin{figure}[htbp]
 \includegraphics[width=\textwidth]{./images/selfness-and-whoness-larger.png}
-\caption{Multiple whoness-contexts around a single selfness}
+\caption{Multiple whoness-contexts around a single selfness. Source: Kim Cameron.}
 \label{fig:multiple-contexts}
 \end{figure}
 
-Using these terms we can say that in everyday life people have one \emph{selfness}, but they have many, context-dependent \emph{whonesses}. Any solution must be meta-contextual--it must embrace and support the complicated, multi-contextual nature of our lives.
+Using these terms we can say that in everyday life people have one \emph{selfness}, but they have many, context-dependent \emph{whonesses}. Any solution must be meta-contextual---it must embrace and support the complicated, multi-contextual nature of our lives.
 
 Supporting many whonesses has two parts. The first is controlling \emph{what} each party sees, which an agent does by keeping each context's information separate. The second is controlling whether parties can discover that they are dealing with the same person. This is harder: even when identifiers differ, network addresses and patterns of activity can reveal the link. We return to this in section~\ref{sec:identity}.
 
@@ -228,13 +221,13 @@ These relays have their own privacy, autonomy, trust, and security consideration
 
 \subsubsection{Backup and recovery} 
 
-One disadvantage of noncustodial, on-device architectures, as opposed to more conventional cloud-based architectures, is that they are vulnerability to data loss if all the user's devices are lost or damaged simultaneously, and no backups exist. For users with more than one device this kind of catastrophic loss is less likely since data is replicated across their devices and a repaired or replaced device's data can be restored from one of the user's other devices. 
+One disadvantage of noncustodial, on-device architectures, as opposed to more conventional cloud-based architectures, is that they are vulnerable to data loss if all the user's devices are lost or damaged simultaneously, and no backups exist. For users with more than one device this kind of catastrophic loss is less likely since data is replicated across their devices and a repaired or replaced device's data can be restored from one of the user's other devices. 
 
 Since we envision that a person would use an agent for their entire life, agents must implement backup/restore approaches that would provide recovery from even the worst case disaster scenario. The identity agent's data must be backed up in secure remote storage location(s) and encrypted. The user's private key(s) must also be recoverable. Approaches combining sharding, \hyperfootnote[shared secrets][https://]{en.wikipedia.org/wiki/Shamir\%27s\_secret\_sharing}, and social recovery have been proposed, although this remains an area of active research. Two different things must be recoverable: the person's data and their identity. Because every member's devices hold a full copy of a shared pod, much of a person's data survives with the people they share it with. What nobody else holds, including pods the person has shared with no one, needs a backup. The identity itself is recovered separately, as described in section~\ref{sec:identity}.
 
 \subsection{Guardianship and delegation}
 
-In addition to managing their own personal data, identity agents, need to enable individuals to act as guardians for others (e.g. minors, the elderly and other vulnerable people). To implement this, agents must include the ability for a user to delegate access to portions of their personal data to another user. Guardianship is also often shared. Two parents, or several siblings caring for an elderly parent, need to work from the same information about a person who may not use an identity agent at all.
+In addition to managing their own personal data, identity agents need to enable individuals to act as guardians for others (e.g. minors, the elderly and other vulnerable people). To implement this, agents must include the ability for a user to delegate access to portions of their personal data to another user. Guardianship is also often shared. Two parents, or several siblings caring for an elderly parent, need to work from the same information about a person who may not use an identity agent at all.
 
 \section{Identity agents} % SECTION 4
 
@@ -242,18 +235,15 @@ In addition to managing their own personal data, identity agents, need to enable
 
 An identity agent is a native software application (e.g., written in Swift on iOS, Kotlin on Android, etc.) that runs on a user's devices (e.g., mobile phone, laptop, etc.). It maintains a local, private datastore of the user's personal information. 
 
-An identity agent organizes this information into \emph{pods}. A pod is a private space shared by its members, who may be people or services acting for organizations. Everything in a pod is visible to all of its members, and each member's devices hold a complete copy. A pod may also have a single member, in which case it holds information the user shares with no one. Pods may contain both structured and unstructured data, including digitally signed documents (e.g. Verifiable Credentials). Agents exchange pod data using PDN protocols (see section \ref{sec:PDN}).
-\begin{comment}
-	Talk about using browser extension as a proxy for first-parties that don't provide real-time API access to personal data 
-\end{comment}
+An identity agent organizes this information into \emph{pods}. A pod is a private space shared by its members, who may be people or services acting for organizations. Everything in a pod is visible to all of its members (a backup service, which holds only encrypted data, is the exception), and each member's devices hold a complete copy. A pod may also have a single member, in which case it holds information the user shares with no one. Pods may contain both structured and unstructured data, including digitally signed documents (e.g. Verifiable Credentials). Agents exchange pod data using PDN protocols (see section \ref{sec:PDN}). Some examples below refer to \emph{Elepod}, the implementation described in section~\ref{sec:elepod}.
 
 \subsection{Personal Data Network}\label{sec:PDN}
 
 The Personal Data Network (PDN) is a set of protocols designed to support data sharing between PDN nodes. Each identity agent is a PDN node. A service provider takes part by running a node of its own, through which its service joins the pods that users invite it to.
 
-The PDN includes a trust framework wherein apps authorized by The Mee Foundation implement PDN protocols and agree to the terms of the \hyperfootnote[PDN License][https://]{docs.google.com/document/d/13aGk5adoncMxxfl5637NfqP6fl6q\_op\_1CF50UrJNjg}. This license requires that apps abide by certain privacy principles regarding how they handle the individual's data (e.g. requiring explicit consent for collection, processing, storage and sharing of the person's data) as well as implement the PDN protocols. These protocols, combined with the license, enable \emph{private sharing} between the identity agent and the app or site. 
+The PDN includes a trust framework wherein apps authorized by The Mee Foundation, or by another organization representing users (see section~\ref{sec:PDN2}), implement PDN protocols and agree to the terms of the \hyperfootnote[PDN License][https://]{docs.google.com/document/d/13aGk5adoncMxxfl5637NfqP6fl6q\_op\_1CF50UrJNjg}. This license requires that apps abide by certain privacy principles regarding how they handle the individual's data (e.g. requiring explicit consent for collection, processing, storage and sharing of the person's data) as well as implement the PDN protocols. These protocols, combined with the license, enable \emph{private sharing} between the identity agent and the app or site. 
 
-Private sharing allows the user to share personal information with confidence that it remains under their control. Following intellectual property law precedents, the user licenses their information to the app rather than transferring a copy of it, and then hoping that the app will treat it with care. 
+Private sharing lets the user share personal information without giving up their rights to it. The provider does receive a copy, but holds it under license, a model borrowed from intellectual property law, rather than owning it outright. Once information has been shared, the user's control over it is legal rather than technical (see section~\ref{sec:PDN2}). 
 
 The PDN is described in more detail in section \ref{sec:PDN2}.
 
@@ -263,19 +253,19 @@ The PDN is described in more detail in section \ref{sec:PDN2}.
 
 When an identity agent interacts with apps that are part of the PDN, these apps agree to process the user's personal information under the terms of the PDN License. By default, the app can't sell, transfer or share the user's information without their consent. 
 
-If the identity agent includes a browser extension component, it can add the \hyperfootnote[Global Privacy Control][https://]{globalprivacycontrol.org} field in the HTTP header expressing the user's privacy preference. The extension may also include the ability to delete third-party cookies and other kinds of trackers used in surveillance advertising. Identity agents can participate in new, \emph{private advertising} networks, that don't rely on cookies, trackers, data brokers, etc. but instead rely on user profiles that are anonymized, and never shared outside the ad network. 
+If the identity agent includes a browser extension component, it can add the \hyperfootnote[Global Privacy Control][https://]{globalprivacycontrol.org} field to the HTTP header expressing the user's privacy preference. The extension may also include the ability to delete third-party cookies and other kinds of trackers used in surveillance advertising. Identity agents can participate in new, \emph{private advertising} networks that don't rely on cookies, trackers, data brokers, etc. but instead rely on user profiles that are anonymized, and never shared outside the ad network. 
 
 \subsubsection{Protection of Minors}
 
-Minors can be given a special child-oriented identity agent by their guardians which provides the minor with an age-appropriate experience online. The guardian would register their minors on a third-party age verification service. This service would issue  an age verification credential which is stored in the minor's agent (and its replicas on other devices if they exist). When the minor uses an app, the agent signals that the minor wishes to have an age appropriate experience.\footnote{This signaling is used in the https://ageprotect.org proposal} In response, the app requests the age verification credential from the minor's identity agent and adapt its experience accordingly.
+Minors can be given a special child-oriented identity agent by their guardians which provides the minor with an age-appropriate experience online. The guardian would register their minors on a third-party age verification service. This service would issue an age verification credential which is stored in the minor's agent (and its replicas on other devices if they exist). When the minor uses an app, the agent signals that the minor wishes to have an age-appropriate experience.\footnote{This signaling is used in the \url{https://ageprotect.org} proposal.} In response, the app requests the age verification credential from the minor's identity agent and adapts its experience accordingly.
 
 \subsubsection{Autonomy}
 
-Identity agents provide individuals with digital embodiment of themselves. Over time, the identity agent develops rich, context-specific data profiles about them. This embodiment can move autonomously under the user's control between first-party apps. A \emph{local} identity agent can do so independent of any external administrative authority.
+Identity agents provide individuals with a digital embodiment of themselves. Over time, the identity agent develops rich, context-specific data profiles about them. This embodiment can move autonomously under the user's control between first-party apps. A \emph{local} identity agent can do so independent of any external administrative authority.
 
 The individual also controls how a relationship begins. In Elepod only a person can create a pod, and only a person can invite others to join it. An organization can't open a pod with someone; it can only accept an invitation to one.
 
-Identity agents reduce the user being locked-in to provider apps/sites by supporting data portability. Using the PDN APIs of provider apps, the agent allows the user to automatically retrieve their personal information from one app, and share it with another. 
+Identity agents reduce user lock-in to provider apps/sites by supporting data portability. Using the PDN APIs of provider apps, the agent allows the user to automatically retrieve their personal information from one app, and share it with another. 
 
 Surveillance-free, end-to-end encrypted, peer-to-peer communications interconnect the users of identity agents to allow messaging and data sharing. These communications can be designed with minimal reliance on cloud-based relay servers which are often needed to buffer messages to endpoints that are temporarily offline.
 
@@ -289,19 +279,19 @@ Today's on-device models are not yet sufficient for every task, so an intermedia
 
 \textbf{Wielding credentials}
 
-In real life an individual can, say, present their driver's license to a wine seller to prove that they are of drinking age because the wine seller trusts the license issuer. This interaction is privacy-respecting because the presentation interaction is never disclosed to the issuer. This driver's license use-case involves the individual \emph{wielding} a trust credential. Unfortunately, there is no commonplace way to do this online. There's no standard way to be issued a credential, hold it in a digital agent (acting as a digital wallet), and then present it to another party. With a few, domain-specific exceptions (e.g. cryptocurrency), there is no standard online method for an individual to prove something one party states about them, to another party. Digital wallets are emerging to meet this need and this wallet-like capability is included in an identity agent. In Elepod a credential is stored in a pod exactly as its issuer signed it. Other members of that pod can read the credential, but can't present it as their own, because the private key needed to do so never leaves the holder's device.
+In real life an individual can, say, present their driver's license to a wine seller to prove that they are of drinking age because the wine seller trusts the license issuer. This interaction is privacy-respecting because the presentation interaction is never disclosed to the issuer. This driver's license use-case involves the individual \emph{wielding} a trust credential. Until recently there was no common way to do this online. Standards now exist for issuing credentials to a digital wallet and presenting them from it, such as \hyperfootnote[OpenID for Verifiable Credential Issuance][https://]{openid.net/specs/openid-4-verifiable-credential-issuance-1\_0.html} and \hyperfootnote[OpenID for Verifiable Presentations][https://]{openid.net/specs/openid-4-verifiable-presentations-1\_0.html}, and browsers have begun to support them. Adoption is at an early stage, and most online services still can't accept a credential. This wallet-like capability is included in an identity agent. In Elepod a credential is stored in a pod exactly as its issuer signed it. Other members of that pod can read the credential, but can't present it as their own, because the private key needed to do so never leaves the holder's device.
 
 \textbf{Automated data presentation}
 
 Apps rely on form filling and other kinds of tedious, manual data entry because individuals lack the ability to \emph{digitally} present personal information about themselves. Individuals must manually re-enter personal information into each app, endlessly repeating themselves. They lack an agent that can automatically present information on their behalf.\footnote{The credential presentation interaction just mentioned is another example of this.} 
 
-This endless repetition is a symptom of the internet's silo-ed architecture wherein each app maintains its own database of personal information. The individual has the hassle of repeated data entry, and the app offers a less-than-optimal user experience. Armed with an identity agent, the user is no longer required to repeat themselves as they move from app to app.
+This endless repetition is a symptom of the internet's siloed architecture wherein each app maintains its own database of personal information. The individual has the hassle of repeated data entry, and the app offers a less-than-optimal user experience. Armed with an identity agent, the user is no longer required to repeat themselves as they move from app to app.
 
-This inability to present ourselves digitally is a contributing factor to the concentration of corporate power on the internet. For example, it's simply easier to buy something from Amazon because so many of us have already entered so much information to them. We have a preferential attachment to Amazon that goes beyond their intrinsic advantages. Continuing with the shopping example, identity agents can represent an individual to any e-commerce website, and thereby provide the same Amazon-like, frictionless user experience that can mitigate corporate concentration and ``natural'' monopolies. 
+This inability to present ourselves digitally is a contributing factor to the concentration of corporate power on the internet. For example, it's simply easier to buy something from Amazon because so many of us have already given it so much information. We have a preferential attachment to Amazon that goes beyond its intrinsic advantages. Continuing with the shopping example, identity agents can represent an individual to any e-commerce website, and thereby provide the same Amazon-like, frictionless user experience that can mitigate corporate concentration and ``natural'' monopolies. 
 
 \textbf{Signaling intent}
 
-An identity agent can signal a person's intent to apps. Examples of intent include (i) exercising the person's legal privacy right opt out of apps sell and/or sharing their personal information using the Global Privacy Control\footnote{\url{https://globalprivacycontrol.org}}, and (ii) allowing the person to proffer their privacy requirements as contractual terms using IEEE 7012.\footnote{\url{https://standards.ieee.org/ieee/7012/7192/}}. \hyperfootnote[MySignals][https://]{mysignals.org} describes an extensible framework agents can use for signaling.
+An identity agent can signal a person's intent to apps. Examples of intent include (i) exercising the person's legal right to opt out of the sale or sharing of their personal information using the Global Privacy Control, and (ii) allowing the person to proffer their privacy requirements as contractual terms using IEEE 7012-2025,\footnote{\url{https://standards.ieee.org/ieee/7012/7192/}} known as MyTerms. Law is beginning to support such signals: from January 1, 2027, California \hyperfootnote[requires browsers][https://]{cppa.ca.gov/announcements/2025/20251008\_2.html} to offer a setting that sends an opt-out signal. \hyperfootnote[MySignals][https://]{mysignals.org} describes an extensible framework agents can use for signaling.
 
 \textbf{Password-less login}
 
@@ -309,7 +299,7 @@ Identity agents enable a person to log in to apps using a variety of password-le
 
 \textbf{Matching without tracking}
 
-An identity agent can generate on-device an ad profile by inferring traits from the person's browsing behavior. The person can review and edit this profile, and may choose to share it with apps that are supported by interest-based \emph{private} advertising technology. This approach eliminates the need for surveillance by third-parties using cookies and other tracking technologies. It is similar in design to \hyperfootnote[Google's Topics API][https://]{developer.chrome.com/en/docs/privacy-sandbox/topics/overview/}.
+An identity agent can generate on-device an ad profile by inferring traits from the person's browsing behavior. The person can review and edit this profile, and may choose to share it with apps that are supported by interest-based \emph{private} advertising technology. This approach eliminates the need for surveillance by third parties using cookies and other tracking technologies. It is similar in design to \hyperfootnote[Google's Topics API][https://]{developer.chrome.com/en/docs/privacy-sandbox/topics/overview/}, which Google \hyperfootnote[announced][https://]{privacysandbox.google.com/blog/update-on-plans-for-privacy-sandbox-technologies} in October 2025 that it would retire, citing low adoption.
 
 The same principle can replace advertising altogether. In a design we call \emph{matched offers}, merchants publish a signed catalog that every agent downloads alike, and each agent decides on-device which offers fit its user. The merchant learns nothing about a person unless that person chooses to respond.
 
@@ -319,33 +309,39 @@ In the offline world one entity can grant access to some resource to another ent
 
 \textbf{Content filtering}
 
-Social networking platforms have replaced human content editors with algorithmic filters. Individuals may think that they are seeing a balance of content whereas in reality they are trapped in what Pariser called ``filter bubbles."\cite{Pariser2011} Pariser's recommendation is that if platforms are going to be gatekeepers, they need to program a sense of civic responsibility into their algorithms, they need to be transparent about the rules that determine what gets through the filter, and ``they need to give user control of their bubble.''\cite[p66]{McNamee2020} Identity agents can achieve this.
+Social networking platforms have replaced human content editors with algorithmic filters. Individuals may think that they are seeing a balance of content whereas in reality they are trapped in what Pariser called ``filter bubbles.''\cite{Pariser2011} Pariser's recommendation is that if platforms are going to be gatekeepers, they need to program a sense of civic responsibility into their algorithms, they need to be transparent about the rules that determine what gets through the filter, and ``they need to give user control of their bubble.''\cite[p66]{McNamee2020} Identity agents can achieve this.
 
 \textbf{Account management} 
 
-The individual carries the burden of maintaining the timeliness and consistency of their account information at hundreds of apps. For example, updating contact or credit card information at each is tedious, time-consuming and encourages the individual to spend more time at sites that already have their information. The relative convenience of shopping on Amazon vs. other e-commerce sites is partly a consequence of the individual not having an easy way to manage and update their personal information at multiple sites--it's just easier to buy things on Amazon because Amazon already has all of their personal information.
+The individual carries the burden of maintaining the timeliness and consistency of their account information at hundreds of apps. For example, updating contact or credit card information at each is tedious, time-consuming and encourages the individual to spend more time at sites that already have their information.
 
-%\subsection{Benefits for businesses} - to be written                                                             
+\subsection{Benefits for service providers}
 
-\section{Identity agent implementation: Elepod} % SECTION 5
+We expect providers to have reasons of their own to take part. Information that comes from the user's agent is more likely to be current than information typed into a form years ago. Forms that fill themselves remove a common reason for abandoning a sign-up or purchase. Requests to access, correct or delete data, which many providers must honor by law, can be handled by an API rather than by staff. And data a provider doesn't need to hold is data it can't lose in a breach.
+
+These benefits won't persuade everyone. Providers whose revenue depends on selling or exploiting personal data have little reason to sign the PDN License. We expect the first to join will be those that already compete on trust, or that carry high compliance costs, such as in healthcare, finance and services for children.
+
+\section{Identity agent implementation: Elepod}\label{sec:elepod} % SECTION 5
 
 In a human-centric architecture the user's identity agent is at the center with the user's interactions with multiple apps radiating out from it. ``When we put the user at the center, and make them the point of integration, the entire system becomes simpler, more robust, more scalable, and more useful.''\cite{Andrieu2007}
 
-This necessitates that an identity agent have the ability to interact with a wide variety of different kinds of apps. To illustrate this point, let's consider the user's interactions with six apps. The first app might need the user's email address, and ask for it in a web form. A second form-filler app (which might be a browser extension integrated with the agent) uses this value to fill in the form. A third app might support password-less sign-in (e.g. using OpenID Connect) that leverages an identity agent acting as the so-called \emph{identity provider}. A fourth might request a digital driver's license credential from the agent--a credential that had presumably been installed into it from a fifth credential-issuing app. Finally, a sixth app could be another person's identity agent, joining a pod with the user.
+This necessitates that an identity agent have the ability to interact with a wide variety of different kinds of apps. To illustrate this point, let's consider the user's interactions with six apps. The first app might need the user's email address, and ask for it in a web form. A second form-filler app (which might be a browser extension integrated with the agent) uses this value to fill in the form. A third app might support password-less sign-in (e.g. using OpenID Connect) that leverages an identity agent acting as the so-called \emph{identity provider}. A fourth might request a digital driver's license credential from the agent---a credential that had presumably been installed into it from a fifth credential-issuing app. Finally, a sixth app could be another person's identity agent, joining a pod with the user.
 
 The rest of this section describes \emph{Elepod}, a free, open-source identity agent under development at The Mee Foundation.
 
-\textbf{Implementation status.} We describe the intended design. As of December 2026, the networking core is implemented: creating pods, inviting and removing members, linking a user's devices, peer-to-peer synchronization, and on-device graph queries. The rules of the KERI-based identity layer are implemented as software libraries but not yet integrated, so key rotation and recovery are not yet available. The mobile integration is in progress. Encryption of data at rest, access checks on the contents of files (as opposed to the records that refer to them), deletion of individual records, and matched offers are designed or proposed but not yet built.
+\textbf{Implementation status.} We describe the intended design. As of December 2026, the networking core is implemented: creating pods, inviting and removing members, linking a user's devices, peer-to-peer synchronization, and on-device graph queries. The rules of the KERI-based identity layer are implemented as software libraries but not yet integrated, so key rotation and recovery are not yet available. Personas are not yet fully separated: today, two identities on the same device share a network identifier that members of their pods can see. The mobile integration is in progress. Encryption of data at rest, access checks on the contents of files (as opposed to the records that refer to them), deletion of individual records, encrypted backup services, and matched offers are designed or proposed but not yet built.
 
 \subsection{Self, whoness and pods}
 
-The identity agent represents both the person's single \emph{selfness} and their many \emph{whonesses}. Selfness is represented by the user's identity, which stays the same across all of their devices and for as long as they use the agent. Each pod is a context, and what the user says about themselves in that pod is their whoness there.
+The identity agent represents both the person's single \emph{selfness} and their many \emph{whonesses}. A person has only one selfness. It is the whole person, not an identifier, and only the user's own devices, which hold all of their pods, reflect it. Each pod is a context, and what the user says about themselves in that pod is their whoness there. Identifiers belong to whonesses and may vary between them: a person may be known by an email address in one pod and a username in another, and can use a separate identity where they need one (see section~\ref{sec:identity}).
 
-For example, a person named Alice might share one pod with her friend Robert Fox and another with a fictional airline called Untied Airlines. Figure~\ref{fig:two-contexts} shows a simplified view. The blue circle at the left represents Alice's selfness. The circle in each pod represents who she is in that context. Robert sees her home address and birthday; the airline sees her legal name and seating preference. Neither sees the other's pod. Only Alice's own devices hold both.
+For example, a person named Alice might share one pod with her friend Bob Johnson and another with Google, which takes part through a service. Figure~\ref{fig:two-contexts} shows a simplified view. ``Alice's Self'' at the right represents her selfness, which is expressed in two whonesses. The circle labeled ``Self'' in each pod represents her whoness in that context. Both see her legal name, but only Bob sees her WhatsApp username, and only Google sees her email address. Neither sees the other's pod. Only Alice's own devices hold both.
 
 \begin{figure}[htbp]
-\includegraphics[width=\textwidth]{./images/two-contexts.png}
-\caption{Two facets of Alice in two different pods}
+\centering
+% trim removes the empty margins of the exported PNG (left bottom right top); drop it if the PNG is exported cropped
+\includegraphics[trim=179bp 0bp 168bp 0bp,clip,width=0.5\textwidth]{./images/two-contexts.png}
+\caption{Two facets of Alice in two different pods. White circles hold what Alice says about herself. Green shapes hold what the other member says: a circle for a person, an octagon for a service.}
 \label{fig:two-contexts}
 \end{figure}
 
@@ -367,9 +363,9 @@ A pod brings together a common goal, the members who share it, the information t
 \label{fig:pod-dimensions}
 \end{figure}
 
-Every pod has a note that all members can edit. It may also have a chat, files, and \emph{forms} that hold structured information. Any person in a pod can invite others. The creator is its first \emph{owner}, and owners can also remove members and appoint other owners. There are no narrower permissions within a pod: every member sees everything in it. To share something with fewer people, one creates another pod. This keeps the answer to ``who can see this?'' simple enough to be understood at a glance.
+Every pod has a note that all members can edit. It may also have a chat, files, and \emph{forms} that hold structured information. Any person in a pod can invite others. The creator is its first \emph{owner}, and owners can also remove members and appoint other owners. There are no narrower permissions within a pod: every member, with one exception described below, sees everything in it. To share something with fewer people, one creates another pod. This keeps the answer to ``who can see this?'' simple enough to be understood at a glance.
 
-Members may be people or services. An organization takes part through a service it provides, which joins as a member with no special privileges. A backup service joins in the same way, so the member list always shows who holds a copy.
+Members may be people or services. An organization takes part through a service it provides, which joins as a member with no special privileges. A backup service also joins as a member, so the member list always shows who holds a copy. It is the one exception to the rule that members see everything: it stores only encrypted data that it can't read.
 
 \subsubsection{What each member keeps to themselves}
 
@@ -388,12 +384,14 @@ Structured information in a pod is made up of \emph{claims}. Every claim has a \
 The subject need not be a member, or even a person. It may be a child, a pet, a car or a trip. Figure~\ref{fig:sophia} shows a pod that Alice shares with Dave about their daughter Sophia. Alice and Dave disagree about Sophia's birth date. The agent doesn't choose between them or let one overwrite the other: it shows both claims and who made each. Only the claimant can change a claim.
 
 \begin{figure}[htbp]
-\includegraphics[width=\textwidth]{./images/sophia-1.png}
-\caption{A pod about Sophia shared by Alice and Dave. Squares hold claims about Sophia and circles hold claims about the members. Unfilled shapes are Alice's claims (``Self'') and green shapes are Dave's.}
+\centering
+% trim removes the empty margins of the exported PNG (left bottom right top); drop it if the PNG is exported cropped
+\includegraphics[trim=92bp 10bp 158bp 9bp,clip,width=0.85\textwidth]{./images/sophia-1.png}
+\caption{A pod about Sophia shared by Alice and Dave. Squares hold claims about Sophia and circles hold claims about the members. White shapes are Alice's claims and green shapes are Dave's. The pod is shown as Alice sees it, so ``Self'' is Alice.}
 \label{fig:sophia}
 \end{figure}
 
-Claims are expressed using published ontologies: a Persona ontology for people, an Organization ontology, and smaller ones for subjects such as medical records, vehicles, pets and identity documents. These build on existing standards, principally the Basic Formal Ontology and the Common Core Ontologies. A shared vocabulary is what allows information to move between agents and services without the format conversions described in section 1.
+Claims are expressed using published ontologies: a Persona ontology for people, an Organization ontology, and smaller ones for subjects such as medical records, vehicles, pets and identity documents. These build on existing standards, principally the Basic Formal Ontology and the Common Core Ontologies. A shared vocabulary is what allows information to move between agents and services without the format conversions described in section~\ref{sec:imbalance}.
 
 \subsection{Functionality}
 
@@ -415,22 +413,20 @@ In addition to authenticating the user, an identity agent performs the following
 The architecture of an identity agent is shown in Figure~\ref{fig:architecture}. Its state is replicated and synchronized across all of the user's devices.
 
 \begin{figure}[htbp]
-\includegraphics[width=\textwidth]{./images/architecture.png}
-\caption{Identity Agent Architecture}
+\centering
+% trim removes the empty margins of the exported PNG (left bottom right top); drop it if the PNG is exported cropped
+\includegraphics[trim=70bp 20bp 65bp 7bp,clip,width=0.9\textwidth]{./images/architecture.png}
+\caption{Identity agent architecture. The solid PDN lines are direct, encrypted connections between devices. The dotted line shows the route through a relay, used when no direct path is available. The relay carries only encrypted data.}
 \label{fig:architecture}
 \end{figure}
 
 \textbf{Application layer.} The user interface, the tools that make up a pod (note, chat, forms), and the optional Assistant. \emph{Connectors} link a member's own copy of a pod to their device, for example to its address book or, through an extension, to its web browser.
 
-\textbf{Query layer.} Each device builds a graph from the pods it holds, and applications read pod data only through a \emph{graph query engine}. Each reader is limited to the pods it has been given access to. The graph never leaves the device and can be rebuilt at any time.
+\textbf{Query layer.} Each device builds a graph from the pods it holds, and applications read pod data only through a \emph{graph query engine}. Each reader is limited to the pods it has been given access to. The graph itself is never synchronized and can be rebuilt at any time, although an Assistant that uses a hosted language model sends that model the information needed to answer a request.
 
 \textbf{Membership and identity layer.} Verifies who each member is, which devices act for them, and what their role allows. A device releases a pod's records only to devices of current members.
 
 \textbf{Storage and synchronization layer.} Stores each pod as a set of records and exchanges them directly with other members' devices over encrypted connections, using a relay when a direct path isn't available. Members can work offline and catch up from any other member's device. Data is encrypted at rest, with keys held by the device's operating system.
-
-\begin{comment}{\textbf{Secret Recovery Phrase} - a 12-word textual phrase that the person creates. It is used to generate cryptographic keys that in turn are used to encrypt the person personal data whether it is stored locally on their device or in a backup location. It can be used to generate keys to digitally sign transactions (e.g., for crypto currency transactions). It should never be shared with anyone or any service provider. If the person loses this phrase, they lose the ability to decrypt their data. 
-}
-\end{comment}
 
 \section{Personal Data Network}\label{sec:PDN2} % SECTION 6
 
@@ -438,17 +434,39 @@ Although identity agents can form connections with many kinds of existing apps u
 
 \subsection{Private data sharing}
 
-It is obvious that data held and/or managed by a user's identity agent and stored locally on a device the user owns, is inherently under this user's control. The challenge is that data that a user shares with another party or that is collected by that party in other ways \emph{also} needs to be under the user's control. Unfortunately, it is impossible using solely technical means to remotely control data held by another party. Privacy laws and regulations on the other hand, while intended to provide this control, in practice place such burdens on the user to effectuate this control that it hardly exists. The solution is to combine both legal (license agreements) and technical means (identity agents and apps on the Personal Data Network).
+Data held and/or managed by a user's identity agent and stored locally on a device the user owns is inherently under this user's control. The challenge is that data that a user shares with another party or that is collected by that party in other ways \emph{also} needs to be under the user's control. Unfortunately, it is impossible using solely technical means to remotely control data held by another party. Privacy laws and regulations on the other hand, while intended to provide this control, in practice place such burdens on the user to exercise this control that it hardly exists. The solution is to combine both legal (license agreements) and technical means (identity agents and apps on the Personal Data Network).
 
 Pods make this limit concrete. When a member is removed from a pod, the other members' devices stop sending them new records, but nothing can force the removed member to forget what they already received.
 
-The legal mechanism we propose is the PDN License. The license is a pairwise contract between two parties. The first is the service provider providing an app. The second is an organization that represents the community of identity agent users (e.g. The Mee Foundation). This organization acts as a \emph{Mediator of Individual Data} (MID), a term coined by Lanier et al.\cite{Lanier2018}, that enforces the terms of the license on behalf of the community. 
+The legal mechanism we propose is the PDN License. The license is a pairwise contract between two parties. The first is the provider of an app. The second is an organization that represents the community of identity agent users (e.g. The Mee Foundation). This organization acts as a \emph{Mediator of Individual Data} (MID), a term coined by Lanier and Weyl\cite{Lanier2018}, that enforces the terms of the license on behalf of the community. 
 
 The PDN License imposes obligations on the app provider, among which is the requirement to respect the user's \emph{data rights} to access, correction (editing), and deletion of the information collected and held by them. The PDN License covers information that the user may have shared manually (e.g. by filling in a form, or other kinds of in-app interactions) or shared with them by a person's identity agent. The license requires the provider to implement \emph{data rights} APIs that an identity agent uses to remotely control this app-held data. In this way, we tie the legal (license) and technical means (identity agents and APIs) together. A provider that joins a user's pod as a service member receives information through the pod, and the license governs what it may do with that information elsewhere.
 
 The PDN License's provisions are intentionally generic. They are designed to meet the needs of the entire community of identity agent users. We expect that other contracts containing more specific provisions will be required to meet the needs of more specialized communities. Each community can amend the license to meet the specifics they require, providing that they do not weaken the license's existing provisions and protections. These specialized communities would organize, govern and operate independent MIDs that enforce their more specialized PDN License-based contracts. These specialized MIDs would enter into agreements with one or more providers which would be held to both the generic terms of the PDN License and the additional, specialized terms.
 
-\section{Acknowledgements} % SECTION 7
+\section{Limitations} % SECTION 7
+
+\textbf{Adoption.} An identity agent is useful from the first day for organizing one's own information and sharing it with family and friends. Its benefits with providers depend on providers joining, and they may wait until many people use agents.
+
+\textbf{Enforcement.} The PDN License relies on an organization with the resources to detect violations and act on them. We have not yet shown that this works in practice.
+
+\textbf{Metadata.} The design protects content, but doesn't provide anonymity. Other members, and the operators of relays and witnesses, can learn network addresses and when devices are active.
+
+\textbf{Device security.} Holding data on the user's devices removes a central target, but makes each device more important. Malware running on an unlocked device can read what its user can read.
+
+\textbf{Shared information.} Nothing can make a person or organization forget what they have already received.
+
+\textbf{Maturity.} Important parts of Elepod are not yet built, as described in section~\ref{sec:elepod}, and the design has not been evaluated with users at scale.
+
+\section{Conclusion} % SECTION 8
+
+The imbalance of power between individuals and online service providers persists because individuals lack tools of their own. Privacy law grants rights that few people have the time to exercise, and the data those rights concern sits almost entirely on the provider's side.
+
+Identity agents address both problems. They give a person an identity that no provider can revoke, a copy of their own information on their own devices, and software that acts only for them. Pods extend this from the individual to the relationships that make up a life. Where technology alone can't protect what has been shared, a license enforced on behalf of the whole community can.
+
+None of this requires waiting for every provider to change. People can begin with the pods they share with each other. We invite developers, providers and advocates to review the open-source work and help build it.
+
+\section*{Acknowledgements}
 Contributors to this paper include Alexey Pepeskul, Kirill Khalitov, Alexander Yuhimenko, Maria Vasuytenko, Vlad Fisher, Xenya Shatalova, Max Ermakov, and Vladimir Logachev.
 
 \bibliography{../library}
